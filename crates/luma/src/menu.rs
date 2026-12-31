@@ -14,15 +14,28 @@ pub struct Menu {
     pub query: String,
     category: Option<Category>,
     focused: bool,
+    /// Used in shell mode, where the menu is its own window.
+    pub raised: bool,
+    pub was_active: bool,
+}
+
+/// The size of a popup layout. The grid fills the screen instead.
+pub fn size(style: MenuStyle) -> egui::Vec2 {
+    match style {
+        MenuStyle::Windows => vec2(620.0, 660.0),
+        MenuStyle::Cinnamon => vec2(640.0, 520.0),
+        MenuStyle::Grid => egui::Vec2::INFINITY,
+    }
 }
 
 pub fn show(luma: &mut Luma, ctx: &egui::Context, actions: &mut Vec<Action>) {
     let Some(mut menu) = luma.menu.take() else {
         return;
     };
-    match luma.theme().menu {
-        MenuStyle::Windows => popup(luma, ctx, &mut menu, vec2(620.0, 660.0), windows, actions),
-        MenuStyle::Cinnamon => popup(luma, ctx, &mut menu, vec2(640.0, 520.0), cinnamon, actions),
+    let style = luma.theme().menu;
+    match style {
+        MenuStyle::Windows => popup(luma, ctx, &mut menu, size(style), windows, actions),
+        MenuStyle::Cinnamon => popup(luma, ctx, &mut menu, size(style), cinnamon, actions),
         MenuStyle::Grid => grid(luma, ctx, &mut menu, actions),
     }
     luma.menu = Some(menu);

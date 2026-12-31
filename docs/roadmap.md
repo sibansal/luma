@@ -10,7 +10,7 @@ Multiple selection, keyboard navigation, sorting, live refresh, progress and und
 
 ## M3: Shell
 
-[Shell mode](specs/shell-mode.md), other apps' windows in the taskbar, global hotkey, taskbar widgets and positions.
+The rest of [shell mode](specs/shell-mode.md) (its basics are done), other apps' windows in the taskbar, global hotkey, taskbar widgets and positions.
 
 ## M4: Finder parity and polish
 

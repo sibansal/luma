@@ -9,6 +9,8 @@ use std::path::PathBuf;
 
 /// Room kept for the buttons and clock at the end of a taskbar.
 const TRAY_WIDTH: f32 = 190.0;
+/// Space around the dock's plate.
+pub const DOCK_MARGIN: f32 = 14.0;
 
 /// The largest size, up to `ideal`, at which `count` buttons fit in `room`.
 fn fit(room: f32, count: usize, gap: f32, ideal: f32) -> f32 {
@@ -23,6 +25,8 @@ struct Item {
     active: bool,
     action: Action,
     pin: Option<PathBuf>,
+    /// Off in shell mode, where a popup would not fit in the taskbar window.
+    menu: bool,
 }
 
 fn app_items(luma: &Luma) -> Vec<Item> {
@@ -44,6 +48,7 @@ fn app_items(luma: &Luma) -> Vec<Item> {
             active: false,
             action: Action::Launch(path.clone()),
             pin: Some(path.clone()),
+            menu: !luma.shell,
         })
         .collect()
 }
@@ -60,13 +65,28 @@ fn window_items(luma: &Luma) -> Vec<Item> {
             active: luma.focus == w.id && !w.minimized,
             action: Action::TaskbarClick(w.id),
             pin: None,
+            menu: false,
         })
         .collect()
 }
 
+/// Everything the theme puts around the desktop, in one window.
 pub fn show(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    if luma.theme().taskbar.style == BarStyle::Dock {
+        let top = menubar(luma, ui, actions);
+        let bottom = dock(luma, ui, actions);
+        luma.bars = vec![top, bottom];
+    } else {
+        bar(luma, ui, actions);
+    }
+}
+
+/// Only the taskbar or dock, for the taskbar window of shell mode.
+pub fn show_bar(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     match luma.theme().taskbar.style {
-        BarStyle::Dock => dock(luma, ui, actions),
+        BarStyle::Dock => {
+            dock(luma, ui, actions);
+        }
         BarStyle::Icons | BarStyle::Labels => bar(luma, ui, actions),
     }
 }
@@ -117,7 +137,7 @@ fn finish(response: Response, item: &Item, actions: &mut Vec<Action>) {
     if response.clicked() {
         actions.push(item.action.clone());
     }
-    if let Some(path) = &item.pin {
+    if let Some(path) = item.pin.as_ref().filter(|_| item.menu) {
         response.context_menu(|ui| {
             if ui.button("Pin or Unpin").clicked() {
                 actions.push(Action::TogglePin(path.clone()));
@@ -285,6 +305,7 @@ fn files_launcher(luma: &mut Luma, ui: &mut egui::Ui, side: f32, actions: &mut V
         active: false,
         action: Action::OpenFolder(home),
         pin: None,
+        menu: false,
     };
     icon_button(luma, ui, &item, side, actions);
 }
@@ -329,10 +350,13 @@ fn label_button(
     finish(response, item, actions);
 }
 
-/// A menu bar along the top and a floating dock.
-fn dock(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-    let theme = luma.theme().clone();
-    let glass: Color32 = style::color(theme.colors.taskbar).gamma_multiply(0.82);
+fn glass(luma: &Luma) -> Color32 {
+    style::color(luma.theme().colors.taskbar).gamma_multiply(0.82)
+}
+
+/// The dock style's bar along the top. Returns where it was drawn.
+pub fn menubar(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) -> Rect {
+    let glass = glass(luma);
     let top = egui::Panel::top("menubar")
         .exact_size(30.0)
         .frame(
@@ -358,11 +382,24 @@ fn dock(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             });
         });
+    top.response.rect
+}
 
+/// Room for every dock button, up to `max`.
+pub fn dock_width(luma: &Luma, max: f32) -> f32 {
+    let count = app_items(luma).len() + window_items(luma).len() + 2;
+    let side = luma.theme().metrics.taskbar_height - 10.0;
+    (count as f32 * (side + 4.0) + 28.0).min(max)
+}
+
+/// The floating dock. Returns where it was drawn.
+fn dock(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) -> Rect {
+    let theme = luma.theme().clone();
+    let glass = glass(luma);
     let height = theme.metrics.taskbar_height;
     let position = luma.taskbar_position();
     let shown = panel(position, "dock")
-        .exact_size(height + 14.0)
+        .exact_size(height + DOCK_MARGIN)
         .frame(egui::Frame::new())
         .show_separator_line(false)
         .show(ui, |ui| {
@@ -396,5 +433,5 @@ fn dock(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
             });
         });
-    luma.bars = vec![top.response.rect, shown.response.rect];
+    shown.response.rect
 }

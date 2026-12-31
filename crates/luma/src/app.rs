@@ -65,6 +65,8 @@ pub enum Action {
 }
 
 pub struct Luma {
+    /// True when luma is the shell rather than a window.
+    pub shell: bool,
     pub config: Config,
     config_path: Option<PathBuf>,
     /// False when the config file could not be read, to protect it.
@@ -103,7 +105,7 @@ fn texture(ctx: &egui::Context, name: &str, size: [usize; 2], rgba: &[u8]) -> eg
 }
 
 impl Luma {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, shell: bool) -> Self {
         let config_dir = config::config_dir();
         let config_path = config_dir.as_ref().map(|d| d.join("config.toml"));
         let (config, mut message, may_save) = match config_path.as_deref().map(Config::load) {
@@ -119,6 +121,7 @@ impl Luma {
         let home = std::env::home_dir().unwrap_or_else(|| "/".into());
 
         let mut luma = Self {
+            shell,
             config,
             config_path,
             may_save,

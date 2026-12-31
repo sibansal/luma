@@ -21,4 +21,4 @@ Buttons shrink when there are many, so they do not cover the clock.
 | Left and right positions, auto-hide | Planned (M3) |
 | Widgets: battery, network, volume | Planned (M3) |
 
-The taskbar is inside luma's window. Keeping it visible over other apps is part of [shell mode](shell-mode.md).
+In [shell mode](shell-mode.md) the taskbar is its own window above other apps.

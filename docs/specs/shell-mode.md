@@ -1,29 +1,37 @@
 # Shell mode
 
-State: **planned** (M3). Today luma is an ordinary full-screen app.
+`cargo run --release` starts luma as a shell. `--windowed` runs it as one ordinary window instead.
 
-## Intent
+## How it works
 
-With shell mode on, luma is what you see at login and whenever no app is in front: files, launcher and taskbar, with the Dock and Finder out of the way.
+| Window | Layer | Content |
+|---|---|---|
+| Desktop | Just below normal app windows, size of the screen | Wallpaper, icons, Files windows, Personalize |
+| Taskbar | Above apps and the Dock | Taskbar or dock |
+| Start menu | Above apps, while open | Menu |
 
-## Approach
+luma does not use macOS full screen, which is a separate Space that would be left behind when another app opened. The windows show on every ordinary Space. While luma is the active app, the Dock and menu bar auto-hide; macOS restores them when another app is active or luma quits. No system setting is changed.
 
-| Need | Likely mechanism |
-|---|---|
-| Start at login | `SMAppService` login item |
-| Act as the desktop | Borderless window at desktop level on every Space, replacing the current native full screen |
-| Taskbar above other apps | A separate always-on-top panel |
-| Hide the Dock | Dock auto-hide setting, restored on exit |
-| Reduce Finder | Turn off Finder's desktop icons; keep its process for system services |
-| Running apps and windows | `NSWorkspace`; Accessibility API for individual windows |
-| Summon from anywhere | Registered global hotkey |
+Because the desktop is behind other apps, showing a Files window from the taskbar or menu first hides the other apps.
+
+Code: `luma/src/overlay.rs` and `arrange_shell` in `luma-platform`.
 
 ## Limits
 
-macOS has no supported way to replace its shell. The window server, menu bar, system dialogs and parts of Finder stay. Each mechanism above needs a prototype on the current macOS release before it is committed to.
+- Maximized windows of other apps can extend under the taskbar. Reserving screen space needs the Accessibility API to resize them.
+- An app in macOS full screen has its own Space, where the taskbar is not shown.
+- Files windows cannot sit between other apps' windows; they live on the desktop.
+- Right-click menus and tooltips are off in the shell's taskbar. Pin and unpin from the start menu.
+- Only the main screen gets a desktop and taskbar.
+- The menu bar, system dialogs and Finder stay part of macOS.
 
-## Requirements
+## Planned
 
-- Opt-in, with one action to turn it off.
-- Every system setting luma changes is restored on exit and can be restored by hand after a crash. The commands are documented here when the feature lands.
-- If luma crashes, the Mac stays usable.
+| Feature | State |
+|---|---|
+| Desktop behind apps, taskbar and menu above them | Done |
+| Keep other apps' windows clear of the taskbar | Planned (M3), needs Accessibility permission |
+| Start at login | Planned (M3) |
+| Global hotkey for the start menu | Planned (M3) |
+| Turn off Finder's desktop icons, restored on exit | Planned (M3) |
+| Multiple screens | Planned (M3) |

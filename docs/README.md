@@ -16,7 +16,7 @@
 | [Start menu](specs/start-menu.md) | Basics work |
 | [Taskbar](specs/taskbar.md) | Basics work |
 | [Themes](specs/themes.md) | Works |
-| [Shell mode](specs/shell-mode.md) | Planned |
+| [Shell mode](specs/shell-mode.md) | Basics work |
 
 ## Decisions
 

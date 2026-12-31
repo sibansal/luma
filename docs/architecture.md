@@ -29,6 +29,7 @@ Views do not change what they are drawing. They return `Action` values (`app.rs`
 |---|---|
 | `app.rs` | State, actions, shortcuts, icon and wallpaper caches |
 | `shell.rs` | Composes a frame: wallpaper, taskbar, desktop, windows, menu, notices |
+| `overlay.rs` | Shell mode: taskbar and menu windows above other apps |
 | `wm.rs` | Window stacking, moving, resizing, title bars |
 | `pane.rs` | One folder view's state, shared by windows and the desktop |
 | `desktop.rs` | Desktop icons |

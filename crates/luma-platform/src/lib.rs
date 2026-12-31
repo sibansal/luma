@@ -4,8 +4,9 @@ use objc2::AllocAnyThread;
 use objc2::MainThreadMarker;
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::{
-    NSApplicationActivationPolicy, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext,
-    NSImage, NSScreen, NSWorkspace,
+    NSApplication, NSApplicationActivationPolicy, NSApplicationPresentationOptions,
+    NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSImage, NSNormalWindowLevel,
+    NSScreen, NSStatusWindowLevel, NSWindowCollectionBehavior, NSWorkspace,
 };
 use objc2_foundation::{NSFileManager, NSPoint, NSRect, NSSize, NSString, NSURL};
 use std::io;
@@ -139,4 +140,83 @@ pub fn sleep() -> io::Result<()> {
         .arg("sleepnow")
         .output()
         .map(drop)
+}
+
+/// Size of the main screen in points, and the height of its menu bar.
+#[derive(Debug, Clone, Copy)]
+pub struct Screen {
+    pub width: f32,
+    pub height: f32,
+    pub menu_bar: f32,
+}
+
+pub fn screen() -> Option<Screen> {
+    let main_thread = MainThreadMarker::new()?;
+    autoreleasepool(|_| {
+        let screen = NSScreen::mainScreen(main_thread)?;
+        let (frame, visible) = (screen.frame(), screen.visibleFrame());
+        // AppKit measures from the bottom left.
+        let menu_bar =
+            (frame.origin.y + frame.size.height) - (visible.origin.y + visible.size.height);
+        Some(Screen {
+            width: frame.size.width as f32,
+            height: frame.size.height as f32,
+            menu_bar: menu_bar.max(0.0) as f32,
+        })
+    })
+}
+
+/// Puts luma's windows in their shell layers: the one titled `desktop` covers
+/// the screen behind every app, and the ones in `overlays` stay above them.
+/// Safe to call repeatedly. Call from the main thread.
+pub fn arrange_shell(desktop: &str, overlays: &[&str]) {
+    let Some(main_thread) = MainThreadMarker::new() else {
+        return;
+    };
+    autoreleasepool(|_| {
+        let app = NSApplication::sharedApplication(main_thread);
+        // Applies only while luma is the active app; macOS restores both after.
+        let options = NSApplicationPresentationOptions::AutoHideDock
+            | NSApplicationPresentationOptions::AutoHideMenuBar;
+        if app.presentationOptions() != options {
+            app.setPresentationOptions(options);
+        }
+        let behavior = NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::Stationary
+            | NSWindowCollectionBehavior::IgnoresCycle;
+        for window in app.windows().iter() {
+            let title = window.title().to_string();
+            let level = if title == desktop {
+                NSNormalWindowLevel - 1
+            } else if overlays.contains(&title.as_str()) {
+                NSStatusWindowLevel
+            } else {
+                continue;
+            };
+            // The level alone is not enough: winit already sets the desktop's.
+            if window.level() != level || window.collectionBehavior() != behavior {
+                window.setLevel(level);
+                window.setCollectionBehavior(behavior);
+                window.setHasShadow(false);
+            }
+            if title == desktop
+                && let Some(screen) = NSScreen::mainScreen(main_thread)
+                && window.frame() != screen.frame()
+            {
+                window.setFrame_display(screen.frame(), true);
+            }
+        }
+    });
+}
+
+/// Whether luma is the app receiving input.
+pub fn is_active() -> bool {
+    MainThreadMarker::new().is_some_and(|m| NSApplication::sharedApplication(m).isActive())
+}
+
+/// Hides every other app, which reveals the desktop and luma's windows.
+pub fn hide_other_apps() {
+    if let Some(main_thread) = MainThreadMarker::new() {
+        NSApplication::sharedApplication(main_thread).hideOtherApplications(None);
+    }
 }

@@ -1,11 +1,17 @@
 //! Composes one frame: wallpaper, taskbar, desktop, windows, menu, notices.
 
 use crate::app::{Action, DESKTOP, Luma};
-use crate::{desktop, menu, paint, style, taskbar, wm};
+use crate::{desktop, menu, overlay, paint, style, taskbar, wm};
 use eframe::egui;
+use luma_core::theme::{BarStyle, Position};
 use std::time::Duration;
 
 impl eframe::App for Luma {
+    /// Lets the rounded corners of the overlay windows show what is behind.
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0; 4]
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.tick(&ctx);
@@ -21,7 +27,11 @@ impl eframe::App for Luma {
             ctx.content_rect(),
             egui::CornerRadius::ZERO,
         );
-        taskbar::show(self, ui, &mut actions);
+        if self.shell {
+            self.reserve_bars(ui, &mut actions);
+        } else {
+            taskbar::show(self, ui, &mut actions);
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
             .show(ui, |ui| {
@@ -29,7 +39,14 @@ impl eframe::App for Luma {
                 desktop::show(self, ui, &mut actions);
             });
         wm::show(self, &ctx, &mut actions);
-        menu::show(self, &ctx, &mut actions);
+        if self.shell {
+            let mut outside = Vec::new();
+            overlay::show(self, &ctx, &mut outside);
+            actions.extend(self.bring_forward(outside));
+            overlay::arrange();
+        } else {
+            menu::show(self, &ctx, &mut actions);
+        }
         self.notice(&ctx);
 
         for action in actions {
@@ -42,6 +59,48 @@ impl eframe::App for Luma {
 }
 
 impl Luma {
+    /// Keeps the desktop's content clear of the taskbar window.
+    fn reserve_bars(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        if self.theme().taskbar.style == BarStyle::Dock {
+            taskbar::menubar(self, ui, actions);
+        }
+        let panel = match self.taskbar_position() {
+            Position::Top => egui::Panel::top("reserved"),
+            Position::Bottom => egui::Panel::bottom("reserved"),
+        };
+        panel
+            .exact_size(overlay::bar_height(self))
+            .frame(egui::Frame::new())
+            .show_separator_line(false)
+            .show(ui, |_| {});
+        self.bars.clear();
+    }
+
+    /// The desktop is behind other apps, so showing one of luma's windows from
+    /// the taskbar or menu means hiding those apps first.
+    fn bring_forward(&mut self, actions: Vec<Action>) -> Vec<Action> {
+        let reveals = actions.iter().any(|a| {
+            matches!(
+                a,
+                Action::OpenFolder(_)
+                    | Action::Personalize
+                    | Action::TaskbarClick(_)
+                    | Action::ShowDesktop
+            )
+        });
+        if reveals {
+            luma_platform::hide_other_apps();
+        }
+        actions
+            .into_iter()
+            .map(|action| match action {
+                // A window behind other apps is shown, never minimized.
+                Action::TaskbarClick(id) => Action::Focus(id),
+                other => other,
+            })
+            .collect()
+    }
+
     /// A click decides which window is focused and whether the menu closes.
     fn pointer(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         let pressed = ctx.input(|i| {

@@ -1,6 +1,6 @@
 # Desktop and windows
 
-luma fills the screen with its own desktop.
+luma fills the screen with its own desktop, behind the windows of other apps (see [shell mode](shell-mode.md)).
 
 ## Desktop
 
