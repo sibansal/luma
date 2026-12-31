@@ -1,0 +1,27 @@
+menu = "grid"
+window_controls = "left"
+name = "Apple"
+dark = false
+
+[colors]
+background = "#ffffff"
+panel = "#f2f2f7"
+taskbar = "#e8e8ed"
+text = "#1d1d1f"
+accent = "#0a66d6"
+
+[metrics]
+corner_radius = 10
+taskbar_height = 64.0
+
+[taskbar]
+style = "dock"
+position = "bottom"
+alignment = "center"
+menu_label = "Apps"
+
+[wallpaper]
+pattern = "bloom"
+from = "#a9c8ff"
+to = "#f6c8da"
+shapes = ["#ffb27a", "#b98cff", "#6fd0ff"]

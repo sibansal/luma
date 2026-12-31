@@ -1,0 +1,26 @@
+menu = "cinnamon"
+name = "Cinnamon"
+dark = true
+
+[colors]
+background = "#2b2b2b"
+panel = "#333333"
+taskbar = "#222222"
+text = "#e6e6e6"
+accent = "#86b32d"
+
+[metrics]
+corner_radius = 4
+taskbar_height = 44.0
+
+[taskbar]
+style = "labels"
+position = "bottom"
+alignment = "start"
+menu_label = "Menu"
+
+[wallpaper]
+pattern = "waves"
+from = "#3c4a41"
+to = "#141a18"
+shapes = ["#6f8f4e", "#86b32d", "#2f5d50"]

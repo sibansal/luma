@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+luma-core = { path = "crates/luma-core" }
+luma-platform = { path = "crates/luma-platform" }
+
+# Keeps dependencies and wallpaper drawing quick in debug builds.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.luma-core]
+opt-level = 2
