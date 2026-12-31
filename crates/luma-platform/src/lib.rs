@@ -1,5 +1,7 @@
 //! The only crate that talks to macOS.
 
+pub mod dock;
+
 use objc2::AllocAnyThread;
 use objc2::MainThreadMarker;
 use objc2::rc::autoreleasepool;

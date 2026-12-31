@@ -68,6 +68,17 @@ pub fn show(luma: &mut Luma, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if ui.checkbox(&mut icons, "Show desktop icons").changed() {
                     actions.push(Action::ToggleDesktopIcons);
                 }
+
+                ui.add_space(18.0);
+                ui.heading("macOS Dock");
+                let mut hide = luma.config.hide_dock;
+                if ui
+                    .checkbox(&mut hide, "Keep the Dock hidden while luma runs")
+                    .changed()
+                {
+                    actions.push(Action::ToggleHideDock);
+                }
+                ui.weak("Your Dock settings come back when luma quits.");
             });
     });
 }

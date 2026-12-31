@@ -54,6 +54,7 @@ pub enum Action {
     SetWallpaper(String),
     SetTaskbarPosition(Option<Position>),
     ToggleDesktopIcons,
+    ToggleHideDock,
     Focus(u64),
     Close(u64),
     Minimize(u64),
@@ -90,6 +91,8 @@ pub struct Luma {
     pub apps: Vec<App>,
     pub running: Vec<PathBuf>,
     polled: f64,
+    /// Set once the helper that restores the Dock is running.
+    dock_guarded: bool,
 
     icons: HashMap<PathBuf, Option<egui::TextureHandle>>,
     icon_budget: usize,
@@ -139,6 +142,7 @@ impl Luma {
             apps: apps::discover(&apps::default_roots()),
             running: luma_platform::running_apps(),
             polled: 0.0,
+            dock_guarded: false,
             icons: HashMap::new(),
             icon_budget: ICONS_PER_FRAME,
             wallpaper: None,
@@ -146,6 +150,9 @@ impl Luma {
             message,
         };
         luma.reload_all();
+        if luma.config.hide_dock {
+            luma.apply_dock();
+        }
         style::install_fonts(&cc.egui_ctx);
         style::apply(&cc.egui_ctx, luma.theme());
         luma
@@ -368,6 +375,30 @@ impl Luma {
         self.job = Some(rx);
     }
 
+    /// Makes the Dock match the setting. Only the shell touches it.
+    fn apply_dock(&mut self) {
+        let (true, Some(backup)) = (self.shell, config::dock_backup()) else {
+            return;
+        };
+        let result = if self.config.hide_dock {
+            // The helper starts first, so the Dock is never left unguarded.
+            let guard = if self.dock_guarded {
+                Ok(())
+            } else {
+                luma_platform::dock::restore_on_exit()
+            };
+            guard.and_then(|()| {
+                self.dock_guarded = true;
+                luma_platform::dock::hide(&backup)
+            })
+        } else {
+            luma_platform::dock::restore(&backup)
+        };
+        if let Err(e) = result {
+            self.message = Some(format!("Could not change the Dock: {e}"));
+        }
+    }
+
     fn set_theme(&mut self, ctx: &egui::Context, id: String) {
         self.config.theme = id;
         style::apply(ctx, self.theme());
@@ -526,6 +557,11 @@ impl Luma {
             Action::ToggleDesktopIcons => {
                 self.config.desktop_icons = !self.config.desktop_icons;
                 self.save_config();
+            }
+            Action::ToggleHideDock => {
+                self.config.hide_dock = !self.config.hide_dock;
+                self.save_config();
+                self.apply_dock();
             }
             Action::Focus(id) => self.focus_window(id),
             Action::Close(id) => {

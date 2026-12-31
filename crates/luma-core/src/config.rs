@@ -16,6 +16,8 @@ pub struct Config {
     /// `theme`, `system` (the macOS wallpaper) or the path of an image.
     pub wallpaper: String,
     pub desktop_icons: bool,
+    /// Keep the macOS Dock hidden while luma runs as the shell.
+    pub hide_dock: bool,
     /// Paths of apps pinned to the taskbar, in order.
     pub pinned: Vec<PathBuf>,
 }
@@ -28,6 +30,7 @@ impl Default for Config {
             show_hidden: false,
             wallpaper: "theme".into(),
             desktop_icons: true,
+            hide_dock: false,
             pinned: [
                 "/System/Applications/System Settings.app",
                 "/System/Applications/Utilities/Terminal.app",
@@ -41,6 +44,11 @@ impl Default for Config {
 /// `~/Library/Application Support/luma` on macOS.
 pub fn config_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join("luma"))
+}
+
+/// Where the Dock's own settings are kept while luma has changed them.
+pub fn dock_backup() -> Option<PathBuf> {
+    config_dir().map(|d| d.join("dock-backup"))
 }
 
 impl Config {

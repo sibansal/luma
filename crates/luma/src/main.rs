@@ -14,6 +14,16 @@ mod wm;
 use eframe::egui;
 
 fn main() -> eframe::Result {
+    // Also the way to recover by hand if the Dock was left hidden.
+    if std::env::args().any(|a| a == "--restore-dock") {
+        if let Some(backup) = luma_core::config::dock_backup()
+            && let Err(e) = luma_platform::dock::restore(&backup)
+        {
+            eprintln!("Could not restore the Dock: {e}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     // `--windowed` keeps luma in a normal window during development.
     let windowed = std::env::args().any(|a| a == "--windowed");
     let mut viewport = egui::ViewportBuilder::default()
